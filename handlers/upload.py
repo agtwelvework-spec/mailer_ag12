@@ -3,6 +3,8 @@ from aiogram.types import Message
 from aiogram.fsm.context import FSMContext
 from database import add_file
 from handlers.admin import UploadState
+from config import ADMIN_ID
+from config import BOT_TOKEN
 
 router = Router()
 
