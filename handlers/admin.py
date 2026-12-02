@@ -1,7 +1,8 @@
 from aiogram import Router, F
-from aiogram.types import CallbackQuery, Message, FSInputFile
+from aiogram.types import CallbackQuery, Message
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
+from aiogram.filters import CommandStart # <-- ДОБАВЛЕН ИМПОРТ
 from keyboards import main_menu, genre_menu, back_button
 from database import add_genre, add_file, get_unsent_files, mark_file_sent
 
@@ -12,18 +13,25 @@ class UploadState(StatesGroup):
     waiting_for_genre = State()
     waiting_for_files = State()
 
+# --- ДОБАВЛЕН ОБРАБОТЧИК /start ---
+@router.message(CommandStart())
+async def cmd_start(message: Message):
+    await message.answer(
+        "Привет! Я бот для рассылок.\nВыберите действия по кнопкам ниже:", 
+        reply_markup=main_menu()
+    )
+# -----------------------------------
+
 @router.callback_query(F.data == "main_menu")
 async def show_main_menu(call: CallbackQuery):
     await call.message.edit_text("Выберите действия по кнопкам ниже:", reply_markup=main_menu())
 
 @router.callback_query(F.data == "menu_beats")
 async def show_beats_menu(call: CallbackQuery):
-    # Здесь будет список жанров для битов
     await call.message.edit_text("🎹 Управление Битами (для Артистов):", reply_markup=genre_menu("beat"))
 
 @router.callback_query(F.data == "menu_loops")
 async def show_loops_menu(call: CallbackQuery):
-    # Здесь будет список жанров для лупов
     await call.message.edit_text("🎧 Управление Лупами (для Битмейкеров):", reply_markup=genre_menu("loop"))
 
 @router.callback_query(F.data.startswith("add_genre_"))
