@@ -91,11 +91,7 @@ async def list_files(call: CallbackQuery):
         text += f"{index}. <b>{display_name}</b> — {status}\n"
         
         if index >= 20:
-            text += "\n... и другие (показаны не все)."
-            break
-
-    await call.message.answer(text)
-            text += "\n... и другие (показаны не все)."
-            break
+        text += "\n... и другие (показаны не все)."
+        break
 
     await call.message.answer(text)
