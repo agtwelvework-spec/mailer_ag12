@@ -9,19 +9,13 @@ from aiogram.enums import ParseMode
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.webhook.aiohttp_server import SimpleRequestHandler, setup_application
 
-# Импортируем наши настройки и функции
 from config import BOT_TOKEN
 from database import init_db
 from handlers import admin, upload, mailing
 
-# --- НАСТРОЙКИ ВЕБХУКА ---
-# Render автоматически выдает переменную RENDER_EXTERNAL_URL
-# Если ее нет (например, при локальном тесте), используем заглушку
 WEBHOOK_HOST = os.getenv("RENDER_EXTERNAL_URL", "https://your-app.onrender.com")
 WEBHOOK_PATH = "/webhook"
 WEBHOOK_URL = f"{WEBHOOK_HOST}{WEBHOOK_PATH}"
-
-# Render передает порт через переменную PORT. Если ее нет, берем 8080.
 WEB_SERVER_PORT = int(os.getenv("PORT", 8080))
 
 logging.basicConfig(
@@ -32,46 +26,51 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 async def on_startup(bot: Bot):
-    # Устанавливаем вебхук при запуске
     await bot.set_webhook(WEBHOOK_URL)
     logger.info(f"Вебхук установлен на {WEBHOOK_URL}")
 
-def main():
-    # 1. Инициализация бота и диспетчера
+async def main():
+    # 1. Инициализация БД в текущем цикле событий
+    logger.info("Инициализация базы данных...")
+    await init_db()
+    logger.info("База данных готова.")
+
+    # 2. Инициализация бота и диспетчера
     bot = Bot(token=BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
     dp = Dispatcher(storage=MemoryStorage())
 
-    # 2. Подключаем роутеры
+    # 3. Подключаем роутеры
     dp.include_router(admin.router)
     dp.include_router(upload.router)
     dp.include_router(mailing.router)
 
-    # 3. Регистрируем функцию запуска
+    # 4. Регистрируем функцию запуска
     dp.startup.register(on_startup)
 
-    # 4. Создаем веб-приложение aiohttp
+    # 5. Создаем веб-приложение aiohttp
     app = web.Application()
 
-    # 5. Настраиваем обработчик вебхука
-    webhook_requests_handler = SimpleRequestHandler(
-        dispatcher=dp,
-        bot=bot,
-    )
+    # 6. Настраиваем обработчик вебхука
+    webhook_requests_handler = SimpleRequestHandler(dispatcher=dp, bot=bot)
     webhook_requests_handler.register(app, path=WEBHOOK_PATH)
 
-    # 6. Подключаем диспетчер к веб-приложению (для обработки событий)
+    # 7. Подключаем диспетчер к веб-приложению
     setup_application(app, dp, bot=bot)
 
-    # 7. Инициализируем БД перед запуском (в отдельном потоке, так как это async)
-    # Так как main() синхронный, запускаем init_db через asyncio.run
-    asyncio.run(init_db())
-
-    # 8. Запускаем веб-сервер
+    # 8. Запускаем веб-сервер через AppRunner (асинхронно)
     logger.info(f"Запуск веб-сервера на порту {WEB_SERVER_PORT}...")
-    web.run_app(app, host="0.0.0.0", port=WEB_SERVER_PORT)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    site = web.TCPSite(runner, host="0.0.0.0", port=WEB_SERVER_PORT)
+    await site.start()
+    
+    logger.info("Бот запущен и готов к работе!")
+    
+    # Держим процесс живым (ждем вечно)
+    await asyncio.Event().wait()
 
 if __name__ == "__main__":
     try:
-        main()
+        asyncio.run(main())
     except (KeyboardInterrupt, SystemExit):
         logger.info("Бот остановлен.")
