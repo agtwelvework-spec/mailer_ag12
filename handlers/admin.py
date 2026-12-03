@@ -8,10 +8,9 @@ from database import add_genre, get_genres, get_genre_name, get_files_by_genre
 
 router = Router()
 
-# Состояния
 class AdminStates(StatesGroup):
     waiting_for_genre = State()
-    uploading_files = State() # Состояние для загрузки файлов
+    uploading_files = State()
 
 @router.message(CommandStart())
 async def cmd_start(message: Message):
@@ -19,10 +18,9 @@ async def cmd_start(message: Message):
 
 @router.callback_query(F.data == "main_menu")
 async def show_main_menu(call: CallbackQuery, state: FSMContext):
-    await state.clear() # Сбрасываем состояния при выходе в меню
+    await state.clear()
     await call.message.edit_text("Выберите действия по кнопкам ниже:", reply_markup=main_menu())
 
-# --- МЕНЮ БИТОВ И ЛУПОВ ---
 @router.callback_query(F.data == "menu_beats")
 async def show_beats_menu(call: CallbackQuery):
     genres = await get_genres()
@@ -33,7 +31,6 @@ async def show_loops_menu(call: CallbackQuery):
     genres = await get_genres()
     await call.message.edit_text("🎧 Выберите жанр лупов:", reply_markup=await dynamic_genre_menu(genres, "loops"))
 
-# --- ДОБАВЛЕНИЕ ЖАНРА ---
 @router.callback_query(F.data == "add_genre")
 async def ask_genre_name(call: CallbackQuery, state: FSMContext):
     await call.message.answer("Введите название жанра (например: Trap, Afro):")
@@ -49,14 +46,12 @@ async def save_genre(message: Message, state: FSMContext):
         await message.answer("❌ Такой жанр уже есть.")
     
     await state.clear()
-    # Возвращаем в меню
     await message.answer("Главное меню:", reply_markup=main_menu())
 
-# --- ВХОД В ЖАНР (ДЛЯ БИТОВ И ЛУПОВ) ---
 @router.callback_query(F.data.startswith("beats_genre_") | F.data.startswith("loops_genre_"))
 async def show_genre_files(call: CallbackQuery):
     parts = call.data.split("_")
-    context = parts[0] # beats или loops
+    context = parts[0]
     genre_id = int(parts[2])
     genre_type = 'beat' if context == 'beats' else 'loop'
     
@@ -66,21 +61,13 @@ async def show_genre_files(call: CallbackQuery):
         reply_markup=genre_inside_files_menu(genre_type, genre_id)
     )
 
-# --- КНОПКА "ЗАГРУЗИТЬ ФАЙЛЫ" ---
 @router.callback_query(F.data.startswith("upload_files_"))
 async def upload_files_prompt(call: CallbackQuery, state: FSMContext):
-    # upload_files_beat_1
     _, _, genre_type, genre_id = call.data.split("_")
-    
-    # Сохраняем в состояние, куда грузить файлы
     await state.update_data(upload_genre_id=int(genre_id), upload_genre_type=genre_type)
     await state.set_state(AdminStates.uploading_files)
-    
-    await call.message.answer("Режим загрузки включен. Отправляйте файлы (документы/аудио).\nЧтобы выйти, нажмите /start или выберите другое меню.")
+    await call.message.answer("Режим загрузки включен. Отправляйте файлы (документы/аудио).\nЧтобы выйти, нажмите /start.")
 
-from database import get_files_by_genre # Добавь этот импорт в начало файла (или допиши к существующему)
-
-# --- СПИСОК ФАЙЛОВ ---
 @router.callback_query(F.data.startswith("list_files_"))
 async def list_files(call: CallbackQuery):
     _, _, genre_type, genre_id = call.data.split("_")
@@ -94,11 +81,9 @@ async def list_files(call: CallbackQuery):
 
     text = f"📋 Список файлов ({len(files)} шт.):\n\n"
     
-    # Теперь кортеж выглядит так: (id, file_id, file_name, sent)
     for index, (db_id, tg_file_id, file_name, sent) in enumerate(files, start=1):
         status = "✅ Отправлен" if sent else "⏳ Не отправлен"
         
-        # Обрезаем слишком длинные имена для красоты
         display_name = file_name
         if len(display_name) > 30:
             display_name = display_name[:27] + "..."
