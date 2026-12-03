@@ -1,13 +1,18 @@
 import os
 import base64
-import resend
+from email.message import EmailMessage
+from google.oauth2.credentials import Credentials
+from googleapiclient.discovery import build
 from aiogram import Router, F, Bot
 from aiogram.types import CallbackQuery
 from database import get_unsent_files, get_emails_by_genre, mark_file_sent, mark_email_sent, get_genre_name
-from config import RESEND_API_KEY
+from config import TOKEN_FILE
 
 router = Router()
-resend.api_key = RESEND_API_KEY
+
+def get_gmail_service():
+    creds = Credentials.from_authorized_user_file(TOKEN_FILE, ["https://www.googleapis.com/auth/gmail.send"])
+    return build("gmail", "v1", credentials=creds)
 
 @router.callback_query(F.data.startswith("start_mailing_"))
 async def start_mailing(call: CallbackQuery, bot: Bot):
@@ -17,57 +22,48 @@ async def start_mailing(call: CallbackQuery, bot: Bot):
     target_type = "artist" if file_type == "beat" else "beatmaker"
     genre_name = await get_genre_name(genre_id)
     
-    await call.message.edit_text(f"⏳ Начинаю рассылку для жанра <b>{genre_name}</b>...")
+    await call.message.edit_text(f"⏳ Начинаю рассылку через Gmail API для жанра <b>{genre_name}</b>...")
 
     files = await get_unsent_files(genre_id, file_type)
     emails = await get_emails_by_genre(genre_id, target_type)
 
     if not files:
-        await call.message.answer("❌ Нет неотправленных файлов в этом жанре.")
+        await call.message.answer("❌ Нет неотправленных файлов.")
         return
     if not emails:
-        await call.message.answer("❌ Нет неотправленных почт в этом жанре.")
+        await call.message.answer("❌ Нет неотправленных почт.")
         return
 
-    await call.message.answer(f"📦 Файлов к отправке: {len(files)}\n📧 Почтам к отправке: {len(emails)}")
-
+    service = get_gmail_service()
     success_count = 0
+
     for file_id, tg_file_id, file_name in files:
         temp_path = f"temp_{tg_file_id}.mp3"
         await bot.download(tg_file_id, destination=temp_path)
 
-        # Читаем файл и кодируем в Base64 для Resend
         with open(temp_path, "rb") as f:
-            file_content = base64.b64encode(f.read()).decode("utf-8")
+            file_data = f.read()
 
         for email_id, email_address, sent in emails:
-            if sent:
-                continue
+            if sent: continue
 
             try:
-                params = {
-                    "from": "onboarding@resend.dev", # Замени на свой домен, когда подтвердишь его в Resend
-                    "to": [email_address],
-                    "subject": f"Новый {file_type} в жанре {genre_name}",
-                    "html": f"<p>Привет! Вот свежий материал в жанре {genre_name}.</p>",
-                    "attachments": [
-                        {
-                            "filename": file_name,
-                            "content": file_content,
-                        }
-                    ],
-                }
-                # Отправляем
-                resend.Emails.send(params)
-                
+                msg = EmailMessage()
+                msg["To"] = email_address
+                msg["Subject"] = f"Новый {file_type} в жанре {genre_name}"
+                msg.set_content(f"Привет! Вот свежий материал в жанре {genre_name}.")
+                msg.add_attachment(file_data, maintype="audio", subtype="mpeg", filename=file_name)
+
+                raw = base64.urlsafe_b64encode(msg.as_bytes()).decode()
+                service.users().messages().send(userId="me", body={"raw": raw}).execute()
+
                 await mark_file_sent(file_id)
                 await mark_email_sent(email_id)
                 success_count += 1
-                
             except Exception as e:
-                print(f"Ошибка отправки на {email_address}: {e}")
+                print(f"Ошибка для {email_address}: {e}")
 
         if os.path.exists(temp_path):
             os.remove(temp_path)
 
-    await call.message.answer(f"✅ Рассылка завершена!\nУспешно отправлено писем: {success_count}")
+    await call.message.answer(f"✅ Рассылка завершена! Отправлено: {success_count}")
