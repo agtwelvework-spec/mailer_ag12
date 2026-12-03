@@ -75,17 +75,19 @@ async def upload_files_prompt(call: CallbackQuery, state: FSMContext):
 async def list_files(call: CallbackQuery):
     _, _, genre_type, genre_id = call.data.split("_")
     genre_id = int(genre_id)
+    
     files = await get_files_by_genre(genre_id, genre_type)
+    
     if not files:
         await call.message.answer("📂 В этом жанре пока нет файлов.")
         return
+
     text = f"📋 Список файлов ({len(files)} шт.):\n\n"
+    
     for index, (db_id, tg_file_id, file_name, sent) in enumerate(files, start=1):
         status = "✅ Отправлен" if sent else "⏳ Не отправлен"
-        display_name = file_name
-        if len(display_name) > 30:
-            display_name = display_name[:27] + "..."
-        text += f"{index}. <b>{display_name}</b> — {status}\n"
+        text += f"{index}. <b>{file_name}</b> — {status}\n"
+
     await call.message.answer(text)
 
 # --- ПОЧТЫ ---
