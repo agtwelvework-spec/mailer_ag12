@@ -13,7 +13,6 @@ async def dynamic_genre_menu(genres, context):
     keyboard = []
     row = []
     for genre_id, genre_name in genres:
-        # В callback передаем контекст и ID жанра (например: beats_genre_1)
         row.append(InlineKeyboardButton(text=f"📁 {genre_name}", callback_data=f"{context}_genre_{genre_id}"))
         if len(row) == 2:
             keyboard.append(row)
@@ -21,17 +20,28 @@ async def dynamic_genre_menu(genres, context):
     if row:
         keyboard.append(row)
 
-    # Кнопка "Добавить жанр"
     keyboard.append([InlineKeyboardButton(text="➕ Добавить жанр", callback_data="add_genre")])
     keyboard.append([InlineKeyboardButton(text="🔙 В главное меню", callback_data="main_menu")])
     
     return InlineKeyboardMarkup(inline_keyboard=keyboard)
 
-# Меню внутри жанра для Битов/Лупов
 def genre_inside_files_menu(genre_type, genre_id):
-    # genre_type = 'beat' или 'loop'
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="⬆️ Загрузить файлы", callback_data=f"upload_files_{genre_type}_{genre_id}")],
         [InlineKeyboardButton(text="📋 Список файлов", callback_data=f"list_files_{genre_type}_{genre_id}")],
         [InlineKeyboardButton(text="🔙 Назад", callback_data=f"menu_{genre_type}s")]
+    ])
+
+def genre_inside_emails_menu(genre_id):
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🎤 Почты для Артистов (Биты)", callback_data=f"emails_edit_artist_{genre_id}")],
+        [InlineKeyboardButton(text="🎹 Почты для Битмейкеров (Лупы)", callback_data=f"emails_edit_beatmaker_{genre_id}")],
+        [InlineKeyboardButton(text="🔙 Назад", callback_data="menu_emails")]
+    ])
+
+def emails_action_menu(genre_id, target_type):
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="⬆️ Загрузить почты", callback_data=f"upload_emails_{target_type}_{genre_id}")],
+        [InlineKeyboardButton(text="📋 Список почт", callback_data=f"list_emails_{target_type}_{genre_id}")],
+        [InlineKeyboardButton(text="🔙 Назад", callback_data=f"emails_genre_{genre_id}")]
     ])
