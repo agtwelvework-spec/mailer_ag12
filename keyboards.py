@@ -29,9 +29,9 @@ def genre_inside_files_menu(genre_type, genre_id):
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="⬆️ Загрузить файлы", callback_data=f"upload_files_{genre_type}_{genre_id}")],
         [InlineKeyboardButton(text="📋 Список файлов", callback_data=f"list_files_{genre_type}_{genre_id}")],
+        [InlineKeyboardButton(text="🚀 Начать рассылку", callback_data=f"start_mailing_{genre_type}_{genre_id}")],
         [InlineKeyboardButton(text="🔙 Назад", callback_data=f"menu_{genre_type}s")]
     ])
-
 def genre_inside_emails_menu(genre_id):
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="🎤 Почты для Артистов (Биты)", callback_data=f"emails_edit_artist_{genre_id}")],
