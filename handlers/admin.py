@@ -4,7 +4,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.filters import CommandStart
 from keyboards import main_menu, dynamic_genre_menu, genre_inside_files_menu
-from database import add_genre, get_genres, get_genre_name
+from database import add_genre, get_genres, get_genre_name, get_files_by_genre
 
 router = Router()
 
@@ -77,3 +77,39 @@ async def upload_files_prompt(call: CallbackQuery, state: FSMContext):
     await state.set_state(AdminStates.uploading_files)
     
     await call.message.answer("Режим загрузки включен. Отправляйте файлы (документы/аудио).\nЧтобы выйти, нажмите /start или выберите другое меню.")
+
+from database import get_files_by_genre # Добавь этот импорт в начало файла (или допиши к существующему)
+
+# --- СПИСОК ФАЙЛОВ ---
+@router.callback_query(F.data.startswith("list_files_"))
+async def list_files(call: CallbackQuery):
+    # callback_data = list_files_beat_1
+    _, _, genre_type, genre_id = call.data.split("_")
+    genre_id = int(genre_id)
+    
+    # Получаем все файлы для этого жанра
+    files = await get_files_by_genre(genre_id, genre_type)
+    
+    if not files:
+        await call.message.answer("📂 В этом жанре пока нет файлов.")
+        return
+
+    # Формируем текст. Так как файлов может быть много, 
+    # лучше выводить их списком (можно добавить пагинацию позже).
+    text = f"📋 Список файлов ({len(files)} шт.):\n\n"
+    
+    for index, (file_id, tg_file_id, sent) in enumerate(files, start=1):
+        # Проверяем, отправлялся ли файл
+        status = "✅ Отправлен" if sent else "⏳ Не отправлен"
+        
+        # Для красоты можно вывести тип файла, но у нас его нет в кортеже из этой функции,
+        # так как мы фильтруем по типу. Просто выводим ID и статус.
+        text += f"{index}. ID: <code>{tg_file_id[:10]}...</code> — {status}\n"
+        
+        # Если файлов очень много, Telegram не пропустит длинное сообщение (лимит 4096 символов).
+        # Ограничим вывод первыми 20 файлами для примера.
+        if index >= 20:
+            text += "\n... и другие (показаны не все)."
+            break
+
+    await call.message.answer(text)
