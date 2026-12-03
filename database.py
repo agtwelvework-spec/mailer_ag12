@@ -4,13 +4,10 @@ DB_PATH = "bot_database.db"
 
 async def init_db():
     async with aiosqlite.connect(DB_PATH) as db:
-        # 1. Таблица жанров
         await db.execute("""CREATE TABLE IF NOT EXISTS genres (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             name TEXT UNIQUE
         )""")
-        
-        # 2. Таблица файлов (биты и лупы)
         await db.execute("""CREATE TABLE IF NOT EXISTS files (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             genre_id INTEGER,
@@ -20,8 +17,6 @@ async def init_db():
             sent INTEGER DEFAULT 0,
             FOREIGN KEY (genre_id) REFERENCES genres(id)
         )""")
-        
-        # 3. Таблица почт
         await db.execute("""CREATE TABLE IF NOT EXISTS emails (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             email TEXT UNIQUE,
@@ -30,10 +25,9 @@ async def init_db():
             sent INTEGER DEFAULT 0,
             FOREIGN KEY (genre_id) REFERENCES genres(id)
         )""")
-        
         await db.commit()
 
-# --- ФУНКЦИИ ДЛЯ ЖАНРОВ ---
+# --- ЖАНРЫ ---
 async def add_genre(name):
     async with aiosqlite.connect(DB_PATH) as db:
         try:
@@ -54,12 +48,12 @@ async def get_genre_name(genre_id):
         result = await cursor.fetchone()
         return result[0] if result else "Неизвестный жанр"
 
-# --- ФУНКЦИИ ДЛЯ ФАЙЛОВ ---
+# --- ФАЙЛЫ ---
 async def add_file(genre_id, file_id, file_name, file_type):
     async with aiosqlite.connect(DB_PATH) as db:
         try:
             await db.execute(
-                "INSERT INTO files (genre_id, file_id, file_name, file_type) VALUES (?, ?, ?, ?)", 
+                "INSERT INTO files (genre_id, file_id, file_name, file_type) VALUES (?, ?, ?, ?)",
                 (genre_id, file_id, file_name, file_type)
             )
             await db.commit()
@@ -69,7 +63,7 @@ async def add_file(genre_id, file_id, file_name, file_type):
 async def get_files_by_genre(genre_id, file_type):
     async with aiosqlite.connect(DB_PATH) as db:
         cursor = await db.execute(
-            "SELECT id, file_id, file_name, sent FROM files WHERE genre_id=? AND file_type=?", 
+            "SELECT id, file_id, file_name, sent FROM files WHERE genre_id=? AND file_type=?",
             (genre_id, file_type)
         )
         return await cursor.fetchall()
@@ -77,7 +71,7 @@ async def get_files_by_genre(genre_id, file_type):
 async def get_unsent_files(genre_id, file_type):
     async with aiosqlite.connect(DB_PATH) as db:
         cursor = await db.execute(
-            "SELECT id, file_id, file_name FROM files WHERE genre_id=? AND file_type=? AND sent=0", 
+            "SELECT id, file_id, file_name FROM files WHERE genre_id=? AND file_type=? AND sent=0",
             (genre_id, file_type)
         )
         return await cursor.fetchall()
@@ -87,12 +81,12 @@ async def mark_file_sent(file_id):
         await db.execute("UPDATE files SET sent=1 WHERE id=?", (file_id,))
         await db.commit()
 
-# --- ФУНКЦИИ ДЛЯ ПОЧТ ---
+# --- ПОЧТЫ ---
 async def add_email(email, genre_id, target_type):
     async with aiosqlite.connect(DB_PATH) as db:
         try:
             await db.execute(
-                "INSERT INTO emails (email, genre_id, target_type) VALUES (?, ?, ?)", 
+                "INSERT INTO emails (email, genre_id, target_type) VALUES (?, ?, ?)",
                 (email, genre_id, target_type)
             )
             await db.commit()
@@ -103,7 +97,7 @@ async def add_email(email, genre_id, target_type):
 async def get_emails_by_genre(genre_id, target_type):
     async with aiosqlite.connect(DB_PATH) as db:
         cursor = await db.execute(
-            "SELECT id, email, sent FROM emails WHERE genre_id=? AND target_type=?", 
+            "SELECT id, email, sent FROM emails WHERE genre_id=? AND target_type=?",
             (genre_id, target_type)
         )
         return await cursor.fetchall()
