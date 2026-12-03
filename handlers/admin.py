@@ -83,32 +83,33 @@ from database import get_files_by_genre # Добавь этот импорт в 
 # --- СПИСОК ФАЙЛОВ ---
 @router.callback_query(F.data.startswith("list_files_"))
 async def list_files(call: CallbackQuery):
-    # callback_data = list_files_beat_1
     _, _, genre_type, genre_id = call.data.split("_")
     genre_id = int(genre_id)
     
-    # Получаем все файлы для этого жанра
     files = await get_files_by_genre(genre_id, genre_type)
     
     if not files:
         await call.message.answer("📂 В этом жанре пока нет файлов.")
         return
 
-    # Формируем текст. Так как файлов может быть много, 
-    # лучше выводить их списком (можно добавить пагинацию позже).
     text = f"📋 Список файлов ({len(files)} шт.):\n\n"
     
-    for index, (file_id, tg_file_id, sent) in enumerate(files, start=1):
-        # Проверяем, отправлялся ли файл
+    # Теперь кортеж выглядит так: (id, file_id, file_name, sent)
+    for index, (db_id, tg_file_id, file_name, sent) in enumerate(files, start=1):
         status = "✅ Отправлен" if sent else "⏳ Не отправлен"
         
-        # Для красоты можно вывести тип файла, но у нас его нет в кортеже из этой функции,
-        # так как мы фильтруем по типу. Просто выводим ID и статус.
-        text += f"{index}. ID: <code>{tg_file_id[:10]}...</code> — {status}\n"
+        # Обрезаем слишком длинные имена для красоты
+        display_name = file_name
+        if len(display_name) > 30:
+            display_name = display_name[:27] + "..."
+            
+        text += f"{index}. <b>{display_name}</b> — {status}\n"
         
-        # Если файлов очень много, Telegram не пропустит длинное сообщение (лимит 4096 символов).
-        # Ограничим вывод первыми 20 файлами для примера.
         if index >= 20:
+            text += "\n... и другие (показаны не все)."
+            break
+
+    await call.message.answer(text)
             text += "\n... и другие (показаны не все)."
             break
 
