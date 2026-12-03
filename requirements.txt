@@ -2,4 +2,6 @@ aiogram==3.4.1
 aiosqlite
 python-dotenv
 aiohttp
-resend
+google-api-python-client
+google-auth-httplib2
+google-auth-oauthlib
