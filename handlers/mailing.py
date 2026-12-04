@@ -51,11 +51,11 @@ async def start_mailing(call: CallbackQuery, bot: Bot):
                 msg = EmailMessage()
                 msg["To"] = email_address
                 msg["Subject"] = f"New {file_type} pack by agtwelve"
-                msg.set_content(f"Hey it's agtwelve from instagram
+                msg.set_content(f"""Hey it's agtwelve from instagram
 
 I’m listening to ur stuff, you do something that actually made me replay it. I won’t flood u with a link to my whole catalog, here’s just a beatpack i made that has a similar ur vibe
 
-Lemme know what you think im genuinely curious. And if it’s not ur thing, no worries at all, don’t sweat it")
+Lemme know what you think im genuinely curious. And if it’s not ur thing, no worries at all, don’t sweat it""")
                 msg.add_attachment(file_data, maintype="audio", subtype="mpeg", filename=file_name)
 
                 raw = base64.urlsafe_b64encode(msg.as_bytes()).decode()
